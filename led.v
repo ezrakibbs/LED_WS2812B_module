@@ -12,191 +12,186 @@ module LED_CTRL(
     // input wire [23:0] right,
     input clk,
     input rst,
+    output reg test_clk,
     output reg data
     );
 
+    // test clk code for measuring on o scope
+    always@(posedge clk) begin
+        if(rst)
+            test_clk <= 0;
+        else
+            test_clk <= ~test_clk;
+    end
+
     // assumming 125MHz clock => 8ns clock period
-    localparam integer t0H = 50;    // 0.4us / 8ns
-    localparam integer t0L = 106;   // 0.85us / 8ns
-    localparam integer t1H = 106;
-    localparam integer t1L = 50;
-    localparam integer tReset = 7500;   // 60us / 8ns (minimum 50us)
-    localparam integer one_sec = 125000000;
+    // +/- 150ns
+    localparam t0H = 50;        // 0.4us / 8ns
+    localparam t0L = 106;       // 0.85us / 8ns
+    localparam t1H = 106;
+    localparam t1L = 50;
+    localparam tReset = 65000;   // 520us / 8ns (minimum 50us)
+    localparam one_sec = 65000;
 
-    //
+    // states
+    localparam IDLE_st = 0,
+               TRANS_PHASE1_st = 1,
+               TRANS_PHASE2_st = 2,
+               EVAL_INDEX_st = 3,
+               TRANS_RST_st = 4;
 
-    wire [23:0] blue_val;
-    wire [23:0] off_val;
-    assign blue_val = 24'b0000_0000_0000_0000_0000_1111;
-    assign off_val = 24'b0000_0000_0000_0000_0000_0000;
-    
-
-    reg state1;
-    reg state2;
-    reg [4:0] shift_count;
-    reg [12:0] time_count;
-    reg [27:0] second_count;
-    reg [1:0] third_count;
-    reg done_flag;
+    // new transmission
+    reg start_transmission;
+    reg [26:0] second_count;
+    reg flip_color;
     always@(posedge clk) begin
         if(rst) begin
-            data <= 0;
-            state1 <= 0;
-            state2 <= 0;
-            shift_count <= 23;
-            time_count <= 0;
-            done_flag <= 0;
-        end
-        else begin
-            if(third_count == 3) begin
-                state1 <= ~state1;
-                data <= 0;
-                shift_count <= 23;
-                time_count <= 0;
-                done_flag <= 0;
-            end
-
-            else begin
-                if(done_flag == 1) begin
-                    data <= 0;
-                    time_count <= time_count + 1;
-                    if(time_count == tReset) begin 
-                        shift_count <= 23;
-                        done_flag <= 0;
-                        time_count <= 0;
-                    end
-                end
-                else begin
-                    if(state1 == 0) begin
-                        if(blue_val[shift_count] == 0) begin
-                            if(state2 == 0) begin
-                                data <= 1;
-                                time_count <= time_count + 1;
-                                if(time_count == t0H) begin
-                                    time_count <= 0;
-                                    state2 <= 1;
-                                end
-                            end
-                            if(state2 == 1) begin
-                                data <= 0;
-                                time_count <= time_count + 1;
-                                if(time_count == t0L) begin
-                                    time_count <= 0;
-                                    state2 <= 0;
-                                    if(shift_count > 0) begin
-                                        shift_count <= shift_count - 1;
-                                    end
-                                    else begin
-                                        shift_count <= 0;
-                                        done_flag <= 1;
-                                    end
-                                end
-                            end
-                        end
-
-                        if(blue_val[shift_count] == 1) begin
-                            if(state2 == 0) begin
-                                data <= 1;
-                                time_count <= time_count + 1;
-                                if(time_count == t1H) begin
-                                    time_count <= 0;
-                                    state2 <= 1;
-                                end
-                            end
-                            if(state2 == 1) begin
-                                data <= 0;
-                                time_count <= time_count + 1;
-                                if(time_count == t1L) begin
-                                    time_count <= 0;
-                                    state2 <= 0;
-                                    if(shift_count > 0) begin
-                                        shift_count <= shift_count - 1;
-                                    end
-                                    else begin
-                                        shift_count <= 0;
-                                        done_flag <= 1;
-                                    end
-                                end
-                            end
-                        end
-                    end
-                    if(state1 == 1) begin
-                        if(off_val[shift_count] == 0) begin
-                            if(state2 == 0) begin
-                                data <= 1;
-                                time_count <= time_count + 1;
-                                if(time_count == t0H) begin
-                                    time_count <= 0;
-                                    state2 <= 1;
-                                end
-                            end
-                            if(state2 == 1) begin
-                                data <= 0;
-                                time_count <= time_count + 1;
-                                if(time_count == t0L) begin
-                                    time_count <= 0;
-                                    state2 <= 0;
-                                    if(shift_count > 0) begin
-                                        shift_count <= shift_count - 1;
-                                    end
-                                    else begin
-                                        shift_count <= 0;
-                                        done_flag <= 1;
-                                    end
-                                end
-                            end
-                        end
-
-                        if(off_val[shift_count] == 1) begin
-                            if(state2 == 0) begin
-                                data <= 1;
-                                time_count <= time_count + 1;
-                                if(time_count == t1H) begin
-                                    time_count <= 0;
-                                    state2 <= 1;
-                                end
-                            end
-                            if(state2 == 1) begin
-                                data <= 0;
-                                time_count <= time_count + 1;
-                                if(time_count == t1L) begin
-                                    time_count <= 0;
-                                    state2 <= 0;
-                                    if(shift_count > 0) begin
-                                        shift_count <= shift_count - 1;
-                                    end
-                                    else begin
-                                        shift_count <= 0;
-                                        done_flag <= 1;
-                                    end
-                                end
-                            end
-                        end
-
-                    end
-                end
-            end
-        end
-    end
-
-
-    
-    always@(posedge clk) begin
-        if(rst) begin
+            start_transmission <= 0;
             second_count <= 0;
-            third_count <= 0;
+            flip_color <= 0;
+        end
+        else begin
+            if(state == IDLE_st) begin
+                second_count <= second_count + 1;
+                if((second_count == one_sec)) begin
+                    start_transmission <= 1;
+                    //flip_color <= ~flip_color;
+                end
+            end
+            else begin
+                second_count <= 0;
+                start_transmission <= 0;
+            end
+        end
+    end
+
+
+
+    wire [47:0] blu_val;
+    wire [47:0] red_val;
+    assign blu_val = 48'b1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111;
+    assign red_val = 48'b1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111;
+
+
+    reg [5:0] index;
+    reg [6:0] phase1_time_count;
+    reg [6:0] phase2_time_count;
+    reg [15:0] phase_rst_time_count;
+    reg [2:0] state;
+    reg [2:0] next_state;
+    always@(posedge clk) begin
+        if(rst || (state == IDLE_st)) begin
+            index <= 47;
+            phase1_time_count <= 0;
+            phase2_time_count <= 0;
+            phase_rst_time_count <= 0;
+            data <= 0;
         end
 
         else begin
-            second_count <= second_count + 1;
-            if(second_count == one_sec) begin
-                second_count <= 0;
-                third_count <= third_count + 1;
+            if(state == TRANS_PHASE1_st) begin
+                data <= 1;
+                phase1_time_count <= phase1_time_count + 1;
             end
-            if(third_count == 3) begin
-                third_count <= 0;
+            else if(state == TRANS_PHASE2_st) begin
+                data <= 0;
+                phase2_time_count <= phase2_time_count + 1;
+            end
+            else if(state == EVAL_INDEX_st) begin
+                data <= 0;
+                phase1_time_count <= 0;
+                phase2_time_count <= 0;
+                phase_rst_time_count <= 0;
+                if(index > 0) begin
+                    index <= index - 1;
+                end
+            end
+            else if(state == TRANS_RST_st) begin
+                data <= 0;
+                phase_rst_time_count <= phase_rst_time_count + 1;
+            end
+        end
+    end
+
+
+
+    // next state logic
+    wire [6:0] high_time;
+    wire [6:0] low_time;
+    wire [6:0] high_time_color1;
+    wire [6:0] low_time_color1;
+    wire [6:0] high_time_color2;
+    wire [6:0] low_time_color2;
+    assign high_time_color1 = blu_val[index] ? t1H : t0H;
+    assign low_time_color1 = blu_val[index] ? t1L : t0L;
+    assign high_time_color2 = red_val[index] ? t1H : t0H;
+    assign low_time_color2 = red_val[index] ? t1L : t0L;
+    assign high_time = flip_color ? high_time_color1 : high_time_color2;
+    assign low_time = flip_color ? low_time_color1: low_time_color2;
+    always@(*) begin
+        if(state == IDLE_st) begin
+            if(start_transmission == 1) begin
+                next_state = TRANS_PHASE1_st;
+            end
+            else begin
+                next_state = state;
             end
         end
 
+        else if(state == TRANS_PHASE1_st) begin
+            if(phase1_time_count == high_time) begin
+                next_state = TRANS_PHASE2_st;
+            end
+            else begin
+                next_state = state;
+            end
+        end
+
+        else if(state == TRANS_PHASE2_st) begin
+            if(phase2_time_count == low_time) begin
+                next_state = EVAL_INDEX_st;
+            end
+            else begin
+                next_state = state;
+            end
+        end
+
+        else if(state == EVAL_INDEX_st) begin
+            if(index == 0) begin
+                next_state = TRANS_RST_st;
+            end
+            else begin
+                next_state = TRANS_PHASE1_st;
+            end
+        end
+
+        else if(state == TRANS_RST_st) begin
+            if(phase_rst_time_count == tReset) begin
+                next_state = IDLE_st;
+            end
+            else begin
+                next_state = state;
+            end
+        end
+
+        // should never happen
+        else begin
+            next_state = IDLE_st;
+        end
     end
+
+
+
+    always@(posedge clk) begin
+        if(rst) begin
+            state <= IDLE_st;
+        end
+        else begin
+            state <= next_state;
+        end
+    end
+
+
+
+    
 endmodule
