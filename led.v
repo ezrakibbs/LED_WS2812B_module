@@ -25,13 +25,12 @@ module LED_CTRL(
     end
 
     // assumming 125MHz clock => 8ns clock period
-    // +/- 150ns
-    localparam t0H = 50;        // 0.4us / 8ns
-    localparam t0L = 106;       // 0.85us / 8ns
-    localparam t1H = 106;
-    localparam t1L = 50;
-    localparam tReset = 65000;   // 520us / 8ns (minimum 50us)
-    localparam one_sec = 65000;
+    localparam t0H = 40;        // 320ns / 8ns
+    localparam t0L = 119;       // 952ns / 8ns
+    localparam t1H = 119;       // 952ns / 8ns
+    localparam t1L = 119;       // 952ns / 8ns
+    localparam tReset = 65000;  // 520us / 8ns (minimum 280us)
+    localparam one_sec = 125000000; // this is not a second it is 520us
 
     // states
     localparam IDLE_st = 0,
@@ -55,7 +54,7 @@ module LED_CTRL(
                 second_count <= second_count + 1;
                 if((second_count == one_sec)) begin
                     start_transmission <= 1;
-                    //flip_color <= ~flip_color;
+                    flip_color <= ~flip_color;
                 end
             end
             else begin
@@ -69,8 +68,10 @@ module LED_CTRL(
 
     wire [47:0] blu_val;
     wire [47:0] red_val;
-    assign blu_val = 48'b1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111;
-    assign red_val = 48'b1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111;
+    assign blu_val = 48'b0000_0000_0000_0000_1111_1111_1111_1111_1111_1111_1111_1111;
+    assign red_val = 48'b0000_0000_1111_1111_0000_0000_0011_1111_0011_1111_0011_1111;
+    // assign blu_val = 48'b0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000;
+    // assign red_val = 48'b0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000;
 
 
     reg [5:0] index;
